@@ -125,3 +125,9 @@ published because the next person will hit the same wall.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Project site
+
+The documentation site in `site/` is published at <https://pfs-acme.is-a.si>
+(Netlify, custom certificate issued with this very repository — see
+`scripts/issue.sh`).

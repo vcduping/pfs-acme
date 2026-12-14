@@ -1,0 +1,10 @@
+{
+	"id": "pfs-acme.is-a.si",
+	"domains": [
+		"pfs-acme.is-a.si"
+	],
+	"keyType": "EC384",
+	"certUrl": "https://acme-v02.api.letsencrypt.org/acme/cert/0583efdf9e1c87eb7661106ea208c50e569a",
+	"certStableUrl": "https://acme-v02.api.letsencrypt.org/acme/cert/0583efdf9e1c87eb7661106ea208c50e569a",
+	"origin": "command"
+}

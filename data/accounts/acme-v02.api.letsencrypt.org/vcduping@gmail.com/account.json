@@ -1,0 +1,11 @@
+{
+	"id": "vcduping@gmail.com",
+	"email": "vcduping@gmail.com",
+	"keyType": "EC384",
+	"server": "https://acme-v02.api.letsencrypt.org/directory",
+	"origin": "command",
+	"registration": {
+		"status": "valid",
+		"accountURL": "https://acme-v02.api.letsencrypt.org/acme/acct/4115736772"
+	}
+}

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>About — pfs-acme</title>
+<meta name="description" content="Why pfs-acme exists, what it deliberately does not do, and its licence.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="logo.svg" alt="">pfs-acme</a>
+    <nav>
+      <a href="/">Overview</a>
+      <a href="docs.html">Usage</a>
+      <a class="active" href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h1 style="font-size:1.9rem;margin:0 0 6px">About</h1>
+    <p class="sub">A small tool with one job, written after a host silently failed to issue a certificate for an hour.</p>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">Origin</h2>
+    <p class="sub">
+      A domain was registered through a community platform that hosts the DNS zone itself. Adding a TXT record
+      in the panel worked; getting a certificate from the web host did not. The host's dashboard said
+      "waiting on DNS", the DNS check eventually turned green, and the certificate still never arrived —
+      its validation attempt had already failed once and was not being retried.
+      Issuing the certificate directly through DNS-01 and uploading it took eleven minutes.
+      The hook is published so the next person does not spend an hour discovering the same thing.
+    </p>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">Scope, deliberately narrow</h2>
+    <ul class="sub" style="padding-left:20px">
+      <li><b>TXT only.</b> DNS-01 needs one record type; A/AAAA stay in the panel.</li>
+      <li><b>One platform's API.</b> Written against the PFS/SEUS JSON API because it has no ACME plugin. If your provider ships a lego or acme.sh integration, use that instead.</li>
+      <li><b>No credential storage.</b> The cookie jar and the TOTP secret live in your environment, never in the repository.</li>
+      <li><b>No silent fallbacks.</b> When the session is dead or the zone has not synced, the script stops with the platform's own error text.</li>
+    </ul>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">Why it is worth a server</h2>
+    <p class="sub">
+      The tool is used from a cron job against a live zone. A hosted demo would let readers run
+      <code>pfs_dns.py list</code> against a throwaway zone, and the documentation could show real
+      challenge output instead of pasted transcripts. That is the whole plan: this site plus a
+      small runner, nothing else.
+    </p>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">Licence</h2>
+<pre><code>MIT License
+
+Copyright (c) 2026 YG
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</code></pre>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">Contact</h2>
+    <p class="sub">
+      Issues and pull requests: <a href="https://github.com/vcduping/pfs-acme" rel="noopener">github.com/vcduping/pfs-acme</a>.
+      For anything that should not be public, write to <a href="mailto:vcduping@gmail.com">vcduping@gmail.com</a>.
+    </p>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="row">
+      <span>pfs-acme — MIT</span>
+      <a href="/">Overview</a>
+      <a href="docs.html">Usage</a>
+      <a href="https://github.com/vcduping/pfs-acme" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

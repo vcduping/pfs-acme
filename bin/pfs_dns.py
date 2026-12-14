@@ -59,7 +59,11 @@ def _cookie_header(jar_path: str) -> str:
     pairs = []
     with open(jar_path, "r", encoding="utf-8", errors="ignore") as fh:
         for line in fh:
-            if line.startswith("#") or not line.strip():
+            if not line.strip():
+                continue
+            if line.startswith("#HttpOnly_"):
+                line = line[len("#HttpOnly_"):]
+            elif line.startswith("#"):
                 continue
             parts = line.rstrip("\n").split("\t")
             if len(parts) >= 7:
@@ -74,6 +78,11 @@ def _request(method: str, path: str, jar: str, body: dict | None = None) -> tupl
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Cookie", _cookie_header(jar))
+    # the platform sits behind Cloudflare and rejects the default urllib agent
+    req.add_header(
+        "User-Agent",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+    )
     req.add_header("Content-Type", "application/json")
     req.add_header("Accept", "application/json")
     try:

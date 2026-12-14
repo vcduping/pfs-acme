@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pfs-acme — Let's Encrypt for panel-hosted DNS zones</title>
+<meta name="description" content="DNS-01 certificates for domains whose DNS zone lives on a PFS/SEUS-style platform, plus custom-certificate install for hosts whose own ACME flow is stuck.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="logo.svg" alt="">pfs-acme</a>
+    <nav>
+      <a class="active" href="/">Overview</a>
+      <a href="docs.html">Usage</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="pill">DNS-01 · lego · MIT</span>
+    <h1>Certificates for domains whose DNS you can edit, but not delegate.</h1>
+    <p class="lede">
+      Some free-domain platforms host the zone for you: you get a DNS panel and a JSON API,
+      no nameservers, no provider plugin. DNS-01 looks impossible until you write the hook.
+      This is that hook — plus the piece that installs the result on a host whose own ACME
+      flow has quietly given up.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="docs.html">Read the usage</a>
+      <a class="btn" href="https://github.com/vcduping/pfs-acme" rel="noopener">Source on GitHub</a>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>Client</b><span>lego v5, exec provider</span></div>
+      <div class="fact"><b>Gate</b><span>TOTP step-up per write</span></div>
+      <div class="fact"><b>Records</b><span>TXT only, by design</span></div>
+      <div class="fact"><b>Also</b><span>Netlify custom-cert upload</span></div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>The problem, precisely</h2>
+    <p class="sub">Three small obstacles that together make DNS-01 feel blocked.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Writes need a fresh code</h3>
+        <p>The account must have TOTP enabled, and every DNS write requires a recent step-up: <code>POST /api/dns/2fa/verify</code> returns a cookie valid for about two hours. A cron job has to do that dance itself.</p>
+      </div>
+      <div class="card">
+        <h3>The zone id is not the name</h3>
+        <p>You cannot address a record by domain. The API wants a zone id, which you find by walking the domains list first. Two round trips before a single TXT exists.</p>
+      </div>
+      <div class="card">
+        <h3>No provider plugin exists</h3>
+        <p>acme.sh, lego and certbot all ship dozens of DNS providers. This platform is not one of them, so the challenge has to go through a script you write and maintain.</p>
+      </div>
+      <div class="card">
+        <h3>And then the host fails anyway</h3>
+        <p>A host can sit in "waiting on DNS" for an hour because its first validation ran while the site was private. The DNS check later passes; the certificate never arrives. That is what the second half of this repository is for.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <h2>What you get</h2>
+<pre><code>bin/pfs_dns.py            zone lookup · TOTP step-up · TXT add/del/list
+bin/lego-exec-hook.sh     the hook lego's exec provider calls
+bin/netlify-cert.py       install the certificate on a Netlify site
+scripts/issue.sh          lego run + optional upload
+scripts/renew.sh          renew when &lt; 30 days left, then re-upload</code></pre>
+    <p class="sub" style="margin-top:16px">
+      Everything is configured from one <code>.env</code>; the issued certificate lands in
+      <code>data/certificates/</code> like any other lego run.
+    </p>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="row">
+      <span>pfs-acme — MIT</span>
+      <a href="docs.html">Usage</a>
+      <a href="about.html">About</a>
+      <a href="https://github.com/vcduping/pfs-acme" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

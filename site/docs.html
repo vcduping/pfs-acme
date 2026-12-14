@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Usage — pfs-acme</title>
+<meta name="description" content="Install, configure and run pfs-acme: DNS-01 through a panel-hosted zone, then optionally install the certificate on Netlify.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="logo.svg" alt="">pfs-acme</a>
+    <nav>
+      <a href="/">Overview</a>
+      <a class="active" href="docs.html">Usage</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h1 style="font-size:1.9rem;margin:0 0 6px">Usage</h1>
+    <p class="sub">Four commands, one config file. Everything below assumes the zone already exists on the platform and the domain is already pointed at your host.</p>
+
+    <h2 style="font-size:1.2rem;margin-top:26px">1. Requirements</h2>
+    <table>
+      <tr><th>Item</th><th>Why</th></tr>
+      <tr><td><code>lego</code> v5</td><td>Single binary, ships the <code>exec</code> DNS provider this repo targets.</td></tr>
+      <tr><td>Python 3.9+</td><td>Only the standard library is used.</td></tr>
+      <tr><td>Cookie jar</td><td>A signed-in session for the platform, exported from your browser in Netscape format.</td></tr>
+      <tr><td>TOTP secret</td><td>The same base32 secret your authenticator app holds; DNS writes need a step-up.</td></tr>
+    </table>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">2. Configure</h2>
+<pre><code>git clone https://github.com/vcduping/pfs-acme.git &amp;&amp; cd pfs-acme
+cp .env.example .env
+$EDITOR .env</code></pre>
+    <table>
+      <tr><th>Variable</th><th>Example</th></tr>
+      <tr><td><code>PFS_ZONE</code></td><td>example.is-a.si</td></tr>
+      <tr><td><code>ACME_EMAIL</code></td><td>you@example.com</td></tr>
+      <tr><td><code>PFS_COOKIE_JAR</code></td><td>/home/me/cookies.txt</td></tr>
+      <tr><td><code>PFS_TOTP_SECRET</code></td><td>base32, no spaces</td></tr>
+      <tr><td><code>PFS_PROXY</code></td><td>socks5h://127.0.0.1:1080 — the platform answers outside mainland China</td></tr>
+      <tr><td><code>ACME_RESOLVERS</code></td><td>a.ns.fs5.net:53 — the zone's authoritative server</td></tr>
+      <tr><td><code>ACME_PROPAGATION_WAIT</code></td><td>240s — a panel-backed zone syncs in one to two minutes</td></tr>
+      <tr><td><code>NETLIFY_TOKEN</code> / <code>NETLIFY_SITE</code></td><td>optional, to install the certificate</td></tr>
+    </table>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">3. Issue</h2>
+<pre><code>./scripts/issue.sh
+# lego run --dns exec → hook → TXT → validation → data/certificates/&lt;zone&gt;.{crt,key}
+# then, if NETLIFY_* is set: POST /sites/&lt;id&gt;/ssl with the pair</code></pre>
+    <p class="note">
+      First run creates the ACME account and a private key. Back up <code>data/</code>: losing it means a new account, not a new certificate.
+    </p>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">4. Renew</h2>
+<pre><code>17 4 14 */2 *  /srv/pfs-acme/scripts/renew.sh &gt;&gt; /srv/pfs-acme/renew.log 2&gt;&amp;1</code></pre>
+    <p class="sub">
+      <code>renew.sh</code> asks lego for a renewal when fewer than 30 days remain, then re-uploads.
+      That second step matters: a host that accepted a custom certificate will not renew it for you.
+    </p>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">5. By hand, when something is off</h2>
+<pre><code>export PFS_COOKIE_JAR=~/cookies.txt PFS_TOTP_SECRET=… PFS_PROXY=socks5h://127.0.0.1:1080
+bin/pfs_dns.py list --zone example.is-a.si --type TXT
+bin/pfs_dns.py add  --zone example.is-a.si --name _acme-challenge --value test
+bin/pfs_dns.py del  --zone example.is-a.si --name _acme-challenge --value test</code></pre>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">6. Failure modes seen in practice</h2>
+    <table>
+      <tr><th>Symptom</th><th>Cause</th></tr>
+      <tr><td><code>step-up failed (400)</code></td><td>Code reused inside the same 30-second window, or the TOTP secret belongs to another account.</td></tr>
+      <tr><td><code>domain … not found</code></td><td>Session cookie expired; the domains list came back empty.</td></tr>
+      <tr><td>Validation times out with a stale TXT</td><td>The authoritative server had not synced yet — raise <code>ACME_PROPAGATION_WAIT</code>, do not lower it.</td></tr>
+      <tr><td>Certificate installed, but <code>curl</code> still fails</td><td>The host serves the leaf without intermediates. Browsers recover through AIA; command-line clients do not. Nothing in this repo can fix the host's chain handling.</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="row">
+      <span>pfs-acme — MIT</span>
+      <a href="/">Overview</a>
+      <a href="about.html">About</a>
+      <a href="https://github.com/vcduping/pfs-acme" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
