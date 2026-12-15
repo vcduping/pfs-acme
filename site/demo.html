@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo — watch a DNS-01 challenge</title>
+<meta name="description" content="Query the _acme-challenge TXT record of any domain through two public resolvers and watch propagation, in the browser, with no server involved.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="logo.svg" alt="">pfs-acme</a>
+    <nav>
+      <a href="/">Overview</a>
+      <a href="docs.html">Usage</a>
+      <a class="active" href="demo.html">Demo</a>
+      <a href="about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h1 style="font-size:1.9rem;margin:0 0 6px">Watch a DNS-01 challenge</h1>
+    <p class="sub">
+      DNS-01 succeeds or fails on timing, not on syntax. Type a domain, and this page asks two public
+      resolvers for its <code>_acme-challenge</code> TXT record — the same lookup a certificate
+      authority performs. Poll for a minute while a challenge is being published and you can watch the
+      record appear on one resolver before the other.
+    </p>
+
+    <div class="card" style="margin-bottom:18px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input id="domain" value="pfs-acme.is-a.si" spellcheck="false"
+               style="flex:1 1 320px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#07101d;color:var(--ink);font-family:var(--mono);font-size:.95rem">
+        <button class="btn primary" id="query">Query once</button>
+        <button class="btn" id="poll">Poll for 60 s</button>
+      </div>
+      <p style="margin:10px 0 0;color:var(--muted);font-size:.86rem">
+        Queries go straight from your browser to <code>cloudflare-dns.com</code> and <code>dns.google</code>.
+        Nothing is proxied through this server — that is the point: you are seeing what a CA sees.
+      </p>
+    </div>
+
+    <table id="out">
+      <thead>
+        <tr><th style="width:80px">time</th><th>resolver</th><th>answer</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <p class="note" style="margin-top:18px">
+      This site publishes a permanent demo record at
+      <code>_acme-challenge.pfs-acme.is-a.si</code>, so the default query always has something to show.
+      For a real propagation race, run <code>./scripts/issue.sh</code> in one terminal and poll here in the
+      other — a panel-backed zone takes one to two minutes to reach its authoritative servers, and you can
+      watch the two resolvers disagree for a while.
+    </p>
+
+    <h2 style="font-size:1.2rem;margin-top:34px">What you are looking at</h2>
+    <table>
+      <tr><th>Observation</th><th>Meaning</th></tr>
+      <tr><td>Both resolvers empty</td><td>Nothing published yet, or the record was already cleaned up after validation.</td></tr>
+      <tr><td>One resolver has it, the other does not</td><td>Classic propagation lag: this is why <code>ACME_PROPAGATION_WAIT</code> defaults to 240 s instead of an active check.</td></tr>
+      <tr><td>Both have it, validation still fails</td><td>The value is wrong (stale challenge, second TXT at the same name) or the CA is querying a different name.</td></tr>
+      <tr><td>Answer changes between polls</td><td>Two challenges for the same domain running concurrently — a renewal and a manual run overlapping.</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="row">
+      <span>pfs-acme — MIT</span>
+      <a href="/">Overview</a>
+      <a href="docs.html">Usage</a>
+      <a href="about.html">About</a>
+      <a href="https://github.com/vcduping/pfs-acme" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const RESOLVERS = [
+  { name: 'cloudflare-dns.com', url: (n) => `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(n)}&type=TXT`, json: true },
+  { name: 'dns.google', url: (n) => `https://dns.google/resolve?name=${encodeURIComponent(n)}&type=TXT`, json: true },
+];
+
+const tbody = document.querySelector('#out tbody');
+const input = document.querySelector('#domain');
+let polling = false;
+
+function row(when, resolver, answer, ok) {
+  const tr = document.createElement('tr');
+  const colour = ok ? 'var(--ink)' : 'var(--muted)';
+  tr.innerHTML = `<td style="font-family:var(--mono);color:var(--muted)">${when}</td>
+                  <td>${resolver}</td>
+                  <td style="font-family:var(--mono);color:${colour}">${answer}</td>`;
+  tbody.prepend(tr);
+  while (tbody.children.length > 40) tbody.lastChild.remove();
+}
+
+async function ask(resolver, name) {
+  const started = performance.now();
+  try {
+    const res = await fetch(resolver.url(name), {
+      headers: { accept: 'application/dns-json' },
+      cache: 'no-store',
+    });
+    const data = await res.json();
+    const ms = Math.round(performance.now() - started);
+    const txt = (data.Answer || []).filter(a => a.type === 16).map(a => a.data);
+    if (txt.length) return { answer: txt.join(' '), ok: true, ms };
+    return { answer: data.Status === 0 ? 'no TXT record (NXDOMAIN/empty)' : `status ${data.Status}`, ok: false, ms };
+  } catch (err) {
+    return { answer: `query failed: ${err.message}`, ok: false };
+  }
+}
+
+async function pass() {
+  const name = `_acme-challenge.${input.value.trim().replace(/^_acme-challenge\./, '')}`;
+  const stamp = new Date().toLocaleTimeString();
+  await Promise.all(RESOLVERS.map(async (r) => {
+    const out = await ask(r, name);
+    row(stamp, r.name, `${out.answer} <span style="color:var(--muted)">(${out.ms || '?'} ms)</span>`, out.ok);
+  }));
+}
+
+document.querySelector('#query').addEventListener('click', () => { pass(); });
+
+document.querySelector('#poll').addEventListener('click', async (ev) => {
+  if (polling) { polling = false; ev.target.textContent = 'Poll for 60 s'; return; }
+  polling = true;
+  ev.target.textContent = 'Stop polling';
+  const until = Date.now() + 60000;
+  while (polling && Date.now() < until) {
+    await pass();
+    await new Promise(r => setTimeout(r, 5000));
+  }
+  polling = false;
+  ev.target.textContent = 'Poll for 60 s';
+});
+</script>
+
+</body>
+</html>

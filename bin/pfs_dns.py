@@ -37,6 +37,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.cookiejar import MozillaCookieJar
 
 
 def _env(name: str, default: str | None = None) -> str:
@@ -46,13 +47,24 @@ def _env(name: str, default: str | None = None) -> str:
     return val
 
 
-def _opener() -> urllib.request.OpenerDirector:
+_JAR_CACHE: dict[str, "MozillaCookieJar"] = {}
+
+
+def _jar(jar_path: str) -> "MozillaCookieJar":
+    """Cookie jar shared by every request, so the step-up cookie is kept."""
+    if jar_path not in _JAR_CACHE:
+        cj = MozillaCookieJar(jar_path)
+        cj.load(ignore_discard=True, ignore_expires=True)
+        _JAR_CACHE[jar_path] = cj
+    return _JAR_CACHE[jar_path]
+
+
+def _opener(jar_path: str) -> urllib.request.OpenerDirector:
+    handlers = [urllib.request.HTTPCookieProcessor(_jar(jar_path))]
     proxy = os.environ.get("PFS_PROXY")
     if proxy:
-        return urllib.request.build_opener(
-            urllib.request.ProxyHandler({"http": proxy, "https": proxy})
-        )
-    return urllib.request.build_opener()
+        handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    return urllib.request.build_opener(*handlers)
 
 
 def _cookie_header(jar_path: str) -> str:
@@ -77,7 +89,6 @@ def _request(method: str, path: str, jar: str, body: dict | None = None) -> tupl
     url = _env("PFS_API", "https://s.eus").rstrip("/") + path
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("Cookie", _cookie_header(jar))
     # the platform sits behind Cloudflare and rejects the default urllib agent
     req.add_header(
         "User-Agent",
@@ -86,8 +97,10 @@ def _request(method: str, path: str, jar: str, body: dict | None = None) -> tupl
     req.add_header("Content-Type", "application/json")
     req.add_header("Accept", "application/json")
     try:
-        with _opener().open(req, timeout=30) as resp:
-            return resp.status, resp.read().decode("utf-8", "replace")
+        with _opener(jar).open(req, timeout=30) as resp:
+            out = resp.read().decode("utf-8", "replace")
+            _jar(jar).save(ignore_discard=True, ignore_expires=True)
+            return resp.status, out
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode("utf-8", "replace")
 
