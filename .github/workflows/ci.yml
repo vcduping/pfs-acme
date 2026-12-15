@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: python syntax
+        run: |
+          python -m compileall -q bin
+      - name: shell syntax
+        run: |
+          bash -n bin/lego-exec-hook.sh
+          bash -n scripts/issue.sh
+      - name: TOTP known-answer test
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "bin")
+          from pfs_dns import totp
+          # RFC 6238 test vector: secret "12345678901234567890" at T=59 -> 94287082 (8 digits)
+          import base64
+          assert totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", digits=8, now=59) == "94287082"
+          print("totp ok")
+          PY
